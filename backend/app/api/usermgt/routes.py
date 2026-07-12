@@ -1,6 +1,5 @@
 from fastapi import APIRouter
 from fastapi import Depends
-
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 
@@ -120,4 +119,34 @@ def reset_password(
 
     return {
         "message": "Password reset successfully"
+    }
+    
+@router.delete(
+    "/{user_id}"
+)
+
+#disable route
+def disable_user(
+    user_id: int,
+    db: Session = Depends(get_db)
+):
+
+    user = service.disable_user(
+        db,
+        user_id
+    )
+
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+    if user.user_role == 'OWNER':
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot disable OWNER user"
+        )
+
+    return {
+        "message": "User disabled successfully"
     }

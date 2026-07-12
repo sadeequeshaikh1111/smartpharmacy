@@ -12,6 +12,7 @@ class UserCreate(BaseModel):
     user_role: str
 
     pharmacy_name: str
+    pharmacy_id: int
     city: str
     country: str
 
@@ -50,3 +51,7 @@ class UserUpdate(BaseModel):
 class PasswordReset(BaseModel):
 
     new_password: str
+    
+
+class DeleteUserResponse(BaseModel):
+    message: str

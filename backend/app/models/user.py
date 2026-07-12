@@ -29,3 +29,4 @@ class User(Base):
     country = Column(String(50), nullable=False)
 
     is_active = Column(Boolean, default=True)
+    pharmacy_id = Column(BigInteger, nullable=False)

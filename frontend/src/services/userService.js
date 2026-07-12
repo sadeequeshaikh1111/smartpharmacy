@@ -24,3 +24,8 @@ export const resetPassword = async (id, payload) => {
     payload
   );
 };
+
+
+export const disableUser = async (id) => {
+  return apiClient.delete(`/users/${id}`);
+};
