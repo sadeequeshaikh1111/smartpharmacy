@@ -10,9 +10,11 @@ export default function Sidebar({ collapsed }) {
     { to: "/", label: "Dashboard", short: "D", page: "dashboard" },
     { to: "/inventory", label: "Inventory", short: "I", page: "inventory" },
     { to: "/sales", label: "Sales", short: "S", page: "sales" },
+    { to: "/medicine-master", label: "Medicine Master", short: "M", page: "medicineMaster" },
     { to: "/purchases", label: "Purchases", short: "P", page: "purchases" },
     { to: "/reports", label: "Reports", short: "R", page: "reports" },
     { to: "/users", label: "Users", short: "U", page: "users" },
+
   ];
 
   return (

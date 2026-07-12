@@ -5,6 +5,8 @@ export const PAGE_ACCESS = {
   purchases: ["ADMIN", "OWNER", "MANAGER", "EXECUTIVE"],
   reports: ["ADMIN", "OWNER"],
   users: ["ADMIN", "OWNER", "MANAGER"],
+  medicineMaster: ["ADMIN", "OWNER", "MANAGER", "EXECUTIVE"],
+
 };
 
 export function canAccess(page, role) {
