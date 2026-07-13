@@ -4,13 +4,7 @@ from sqlalchemy import func
 from app.models.medicine_master import MedicineMaster
 
 
-def search_medicines(
-    db: Session,
-    medicine_name: str = None,
-    composition: str = None,
-    limit: int = 50
-):
-
+def _build_filtered_query(db: Session, medicine_name: str = None, composition: str = None):
     query = db.query(MedicineMaster)
 
     if medicine_name:
@@ -23,8 +17,80 @@ def search_medicines(
             MedicineMaster.composition.ilike(f"%{composition}%")
         )
 
-    return (
+    return query
+
+
+def search_medicines(
+    db: Session,
+    medicine_name: str = None,
+    composition: str = None,
+    page: int = 1,
+    page_size: int = 50
+):
+    """
+    Returns (items, total) so the caller can build pagination metadata.
+    A partial query like "cr" will still only match, say, 300 rows in the
+    DB — but we only ever pull `page_size` of them per request, never the
+    whole matching set, no matter how broad the search term is.
+    """
+
+    query = _build_filtered_query(db, medicine_name, composition)
+
+    total = query.count()
+
+    items = (
         query
+        .order_by(MedicineMaster.medicine_name.asc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+
+    return items, total
+
+
+def get_medicines(
+    db: Session,
+    page: int = 1,
+    page_size: int = 50
+):
+    query = db.query(MedicineMaster)
+
+    total = query.count()
+
+    items = (
+        query
+        .order_by(MedicineMaster.medicine_name.asc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+
+    return items, total
+
+
+def suggest_medicines(
+    db: Session,
+    q: str,
+    limit: int = 8
+):
+    """
+    Small, fast lookup for autosuggest dropdowns while the user is typing.
+    Matches against both medicine_name and composition in one query so a
+    single search box can surface either kind of match.
+    """
+
+    if not q or len(q.strip()) < 2:
+        return []
+
+    term = f"%{q.strip()}%"
+
+    return (
+        db.query(MedicineMaster)
+        .filter(
+            (MedicineMaster.medicine_name.ilike(term)) |
+            (MedicineMaster.composition.ilike(term))
+        )
         .order_by(MedicineMaster.medicine_name.asc())
         .limit(limit)
         .all()
@@ -48,22 +114,6 @@ def get_alternatives(
     medicine_id: int,
     limit: int = 50
 ):
-    """
-    Returns (medicine, alternatives).
-
-    Alternatives = other medicine_master rows sharing the same
-    composition (trimmed, case-insensitive match) but a different
-    id (i.e. a different brand/manufacturer for the same formula).
-
-    NOTE: this is an exact-composition match after trimming
-    whitespace/case. Real-world composition strings vary a lot in
-    formatting ("Paracetamol 500mg" vs "Paracetamol 500 mg" vs
-    "Paracetamol IP 500mg"), so this will miss true alternatives
-    that are worded differently. If that turns out to matter,
-    the next step is normalizing composition into structured
-    (salt, strength) pairs rather than matching raw text.
-    """
-
     medicine = get_medicine_by_id(db, medicine_id)
 
     if not medicine:
