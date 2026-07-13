@@ -3,13 +3,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.auth.routes import router as auth_router
 from app.api.usermgt.routes import router as user_router
 from app.api.medicinemaster.routes import router as medicine_master_router
+from app.api.suppliermgt.routes import router as supplier_router
+# ...
 
 app = FastAPI()
+app.include_router(supplier_router)
+
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:5174"
+        "http://localhost:5173"
     ],
     allow_credentials=True,
     allow_methods=["*"],

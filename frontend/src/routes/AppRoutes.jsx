@@ -14,6 +14,8 @@ import Users from "../pages/Users";
 import MedicineMaster from "../pages/MedicineMaster";
 import Login from "../pages/Login";
 import Unauthorized from "../pages/Unauthorized";
+import SupplierManagement from "../pages/SupplierManagement";
+// ...
 
 export default function AppRoutes() {
   return (
@@ -48,6 +50,9 @@ export default function AppRoutes() {
             <Route element={<RoleProtectedRoute page="reports" />}>
               <Route path="/reports" element={<Reports />} />
             </Route>
+            <Route element={<RoleProtectedRoute page="suppliers" />}>
+  <Route path="/suppliers" element={<SupplierManagement />} />
+</Route>
 
             <Route element={<RoleProtectedRoute page="users" />}>
               <Route path="/users" element={<Users />} />

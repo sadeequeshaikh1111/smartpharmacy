@@ -20,6 +20,8 @@ export default function Sidebar({ collapsed }) {
     },
     { to: "/purchases", label: "Purchases", short: "P", page: "purchases" },
     { to: "/reports", label: "Reports", short: "R", page: "reports" },
+    { to: "/suppliers", label: "Suppliers", short: "Sp", page: "suppliers" },
+
     { to: "/users", label: "Users", short: "U", page: "users" },
   ];
 

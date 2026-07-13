@@ -6,6 +6,7 @@ export const PAGE_ACCESS = {
   reports: ["ADMIN", "OWNER"],
   users: ["ADMIN", "OWNER", "MANAGER"],
   medicineMaster: ["ADMIN", "OWNER", "MANAGER", "EXECUTIVE"],
+  suppliers: ["ADMIN", "OWNER", "MANAGER"],
 
 };
 
