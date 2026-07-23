@@ -1,0 +1,56 @@
+# SmartPharmacy AI Rules
+
+Project Name: SmartPharmacy
+
+Tech Stack
+- React (Vite)
+- FastAPI
+- SQLAlchemy
+- PostgreSQL
+- Tabler UI
+
+General Rules
+
+- Follow existing project architecture.
+- Never change unrelated files.
+- Keep code clean and modular.
+- Use meaningful variable names.
+- Do not duplicate business logic.
+- Keep routers thin.
+- Business logic belongs in service layer.
+- Database access belongs in repository/service.
+- Always use Pydantic schemas.
+- Use SQLAlchemy ORM.
+- Prefer async FastAPI endpoints.
+- Handle exceptions gracefully.
+- Return proper HTTP status codes.
+- Preserve backward compatibility whenever possible.
+
+Frontend
+
+- Use functional React components.
+- Follow existing Tabler UI design.
+- Keep API calls inside services folder.
+- Avoid inline business logic.
+- Reuse components whenever possible.
+
+Backend
+
+Folder Structure
+
+app/
+    api/
+    models/
+    schemas/
+    services/
+    db/
+    utils/
+
+Coding Style
+
+- Add comments only when necessary.
+- Do not remove existing APIs.
+- Generate production-ready code.
+- Ask before making breaking changes.
+
+Always think before generating code.
