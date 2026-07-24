@@ -1,0 +1,10 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# AI Scanner outputs
+backend/app/api/AI_Scanner/scanned_bills/
+backend/app/api/AI_Scanner/scanned_json/
+
+# Local configuration
+backend/app/api/AI_Scanner/config.json

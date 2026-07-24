@@ -24,13 +24,19 @@ class PurchaseDetail(Base):
         nullable=False
     )
 
+    # Optional link to Medicine Master. The invoice is the source of truth
+    # for this line item — medicine_name below is always trusted from the
+    # scan/manual entry directly, never overwritten from this FK. A NULL
+    # here just means "not linked to a Medicine Master record"; it must
+    # never block saving a purchase.
     medicine_id = Column(
         BigInteger,
         ForeignKey("medicine_master.id"),
-        nullable=False
+        nullable=True
     )
 
-    # Snapshot so history reads correctly even if medicine_master changes
+    # Snapshot — always the name as entered/scanned, regardless of whether
+    # medicine_id above is set.
     medicine_name = Column(String(255), nullable=False)
 
     # Manual-entry snapshots captured at purchase time — medicine_master

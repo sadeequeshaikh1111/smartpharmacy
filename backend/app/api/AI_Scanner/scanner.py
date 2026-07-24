@@ -94,28 +94,41 @@ def _guess_extension(original_filename: Optional[str], mime_type: Optional[str])
     }.get(mime_type or "", ".jpg")
 
 
-def save_uploaded_file(content: bytes, original_filename: Optional[str], mime_type: Optional[str]) -> Path:
-    ext = _guess_extension(original_filename, mime_type)
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+def _unique_stamp(ext: str, will_save_bill: bool) -> str:
+    """
+    One timestamp shared by the bill image (if saved) and its audit JSON,
+    so the two files always pair up by filename. Collision-checked against
+    whichever directories are actually in play.
+    """
+    base = datetime.now().strftime("%Y%m%d_%H%M%S")
+    counter = 0
 
-    candidate = SCANNED_BILLS_DIR / f"{stamp}{ext}"
-    counter = 1
-    while candidate.exists():
-        candidate = SCANNED_BILLS_DIR / f"{stamp}_{counter}{ext}"
+    while True:
+        stamp = base if counter == 0 else f"{base}_{counter}"
+        bill_taken = will_save_bill and (SCANNED_BILLS_DIR / f"{stamp}{ext}").exists()
+        json_taken = (SCANNED_JSON_DIR / f"{stamp}.json").exists()
+
+        if not bill_taken and not json_taken:
+            return stamp
+
         counter += 1
 
-    candidate.write_bytes(content)
-    return candidate
+
+def save_uploaded_file(content: bytes, stamp: str, ext: str) -> Path:
+    path = SCANNED_BILLS_DIR / f"{stamp}{ext}"
+    path.write_bytes(content)
+    return path
 
 
-def save_scan_result(parsed: dict, bill_path: Path) -> None:
+def save_scan_result(parsed: dict, stamp: str) -> None:
     """
-    Saved for debugging/auditing only — never read back by the API.
-    Uses the same base filename as the saved bill image, with .json.
-    Saved whenever Gemini returned parseable JSON, whether success was
-    true or false, so rejected scans can be reviewed too.
+    Saved for debugging/auditing only — never read back by the API. Uses
+    the same stamp as the bill image (when save_uploaded_bill is on) so
+    the two line up, but is written regardless of that setting. Saved
+    whenever Gemini returned parseable JSON, whether success was true or
+    false, so rejected scans can be reviewed too.
     """
-    json_path = SCANNED_JSON_DIR / f"{bill_path.stem}.json"
+    json_path = SCANNED_JSON_DIR / f"{stamp}.json"
     try:
         with open(json_path, "w", encoding="utf-8") as f:
             json.dump(parsed, f, indent=4, ensure_ascii=False)
@@ -158,6 +171,7 @@ def call_gemini(config: dict, prompt: str, file_bytes: bytes, mime_type: str) ->
         timeout=timeout,
     )
     response.raise_for_status()
+    print(str(response.json()))
 
     body = response.json()
     return body["candidates"][0]["content"]["parts"][0]["text"]
@@ -214,7 +228,16 @@ async def scan_document(
         except FileNotFoundError:
             return _failure(f"Unsupported document type: {document_type}")
 
-        bill_path = save_uploaded_file(contents, file.filename, file.content_type)
+        will_save_bill = bool(config.get("save_uploaded_bill", True))
+        ext = _guess_extension(file.filename, file.content_type)
+        stamp = _unique_stamp(ext, will_save_bill)
+
+        if will_save_bill:
+            try:
+                save_uploaded_file(contents, stamp, ext)
+            except Exception:
+                # Saving the original is best-effort — never block the scan on it.
+                logger.exception("Failed to save uploaded bill")
 
         try:
             raw_text = call_gemini(config, prompt, contents, file.content_type)
@@ -232,8 +255,9 @@ async def scan_document(
             return _failure("Please upload a clear pharmacy purchase invoice.")
 
         # Audit trail — saved regardless of success/failure, since both are
-        # useful for reviewing scanner accuracy later.
-        save_scan_result(parsed, bill_path)
+        # useful for reviewing scanner accuracy later. Independent of
+        # save_uploaded_bill, which only controls the original image/PDF.
+        save_scan_result(parsed, stamp)
 
         if not isinstance(parsed, dict) or "success" not in parsed:
             return _failure("Please upload a clear pharmacy purchase invoice.")

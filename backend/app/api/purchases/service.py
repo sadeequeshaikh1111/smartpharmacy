@@ -76,27 +76,35 @@ def _compute_line(item) -> dict:
     }
 
 
+def _resolve_optional_medicine_id(db: Session, medicine_id) -> Optional[int]:
+    """
+    Medicine Master is an optional link only — it must never block a save.
+    If an id is given but doesn't resolve to a real record, we silently
+    treat this line as unlinked rather than rejecting the whole purchase.
+    """
+    if not medicine_id:
+        return None
+
+    exists = (
+        db.query(MedicineMaster.id)
+        .filter(MedicineMaster.id == medicine_id)
+        .first()
+    )
+    return medicine_id if exists else None
+
+
 def _build_detail_rows(db: Session, items) -> list:
     rows = []
 
     for item in items:
-        medicine = (
-            db.query(MedicineMaster)
-            .filter(MedicineMaster.id == item.medicine_id)
-            .first()
-        )
-        if not medicine:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Medicine id {item.medicine_id} not found"
-            )
-
         calc = _compute_line(item)
 
         rows.append(
             PurchaseDetail(
-                medicine_id=item.medicine_id,
-                medicine_name=medicine.medicine_name,
+                medicine_id=_resolve_optional_medicine_id(db, item.medicine_id),
+                # Source of truth is always what was entered/scanned —
+                # never overwritten from a Medicine Master lookup.
+                medicine_name=item.medicine_name,
                 manufacturer=item.manufacturer,
                 unit_size=item.unit_size,
                 schedule=item.schedule,

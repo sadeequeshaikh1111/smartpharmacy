@@ -6,7 +6,12 @@ from pydantic import BaseModel, Field
 
 class PurchaseItemCreate(BaseModel):
 
-    medicine_id: int
+    # Medicine Master is an OPTIONAL link only. The invoice/user entry is
+    # the source of truth — medicine_name is always required and always
+    # trusted as-is; medicine_id is never required and never blocks a
+    # save if it's missing or doesn't resolve to a real record.
+    medicine_id: Optional[int] = None
+    medicine_name: str
     batch_no: str
     expiry_date: Optional[date] = None
 
@@ -39,7 +44,7 @@ class PurchaseItemCreate(BaseModel):
 class PurchaseItemResponse(BaseModel):
 
     purchase_detail_id: int
-    medicine_id: int
+    medicine_id: Optional[int] = None
     medicine_name: str
 
     manufacturer: Optional[str] = None

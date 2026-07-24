@@ -21,7 +21,6 @@ import {
   IconCircleCheck,
   IconCamera,
   IconScan,
-  IconAlertTriangle,
 } from "@tabler/icons-react";
 
 const DEBOUNCE_MS = 300;
@@ -350,22 +349,6 @@ export default function PurchaseEntry({ purchaseId = null, onSaved }) {
     }
   };
 
-  const matchMedicine = async (medicineName) => {
-    const name = (medicineName || "").trim();
-    if (!name) return null;
-
-    try {
-      const res = await suggestMedicines(name);
-      const exact = res.data.find(
-        (m) => m.medicine_name?.trim().toLowerCase() === name.toLowerCase()
-      );
-      return exact || res.data[0] || null;
-    } catch (err) {
-      console.error("medicine match:", err);
-      return null;
-    }
-  };
-
   const handleScanFileSelect = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -404,34 +387,33 @@ export default function PurchaseEntry({ purchaseId = null, onSaved }) {
         remarks: data.remarks || "",
       });
 
+      // Medicine matching against medicine_master is intentionally
+      // skipped for now — the invoice is the source of truth. Every
+      // scanned item lands in the grid with medicine_id unset; the user
+      // assigns the correct medicine via the normal Edit + autosuggest
+      // flow (same as manual entry) before Save Purchase will succeed.
       const scannedItems = Array.isArray(data.items) ? data.items : [];
 
-      const resolvedItems = await Promise.all(
-        scannedItems.map(async (item) => {
-          const matched = await matchMedicine(item.medicine_name);
-          return {
-            medicine_id: matched?.id || null,
-            medicine_name: matched?.medicine_name || item.medicine_name || "",
-            manufacturer: item.manufacturer || "",
-            unit_size: item.unit_size || "",
-            schedule: item.schedule || "",
-            hsn_code: item.hsn_code || "",
-            inventory_location: item.inventory_location || "MAIN STORE",
-            batch_no: item.batch_no || "",
-            expiry_date: item.expiry_date || "",
-            purchased_qty: item.purchased_qty ?? "",
-            free_qty: item.free_qty ?? "0",
-            purchase_rate: item.purchase_rate ?? "",
-            sale_rate: item.sale_rate ?? "",
-            mrp: item.mrp ?? "",
-            discount_percent: item.discount_percent ?? "0",
-            cgst_percent: item.cgst_percent ?? "0",
-            sgst_percent: item.sgst_percent ?? "0",
-            igst_percent: item.igst_percent ?? "0",
-            _needsReview: !matched?.id,
-          };
-        })
-      );
+      const resolvedItems = scannedItems.map((item) => ({
+        medicine_id: null,
+        medicine_name: item.medicine_name || "",
+        manufacturer: item.manufacturer || "",
+        unit_size: item.unit_size || "",
+        schedule: item.schedule || "",
+        hsn_code: item.hsn_code || "",
+        inventory_location: item.inventory_location || "MAIN STORE",
+        batch_no: item.batch_no || "",
+        expiry_date: item.expiry_date || "",
+        purchased_qty: item.purchased_qty ?? "",
+        free_qty: item.free_qty ?? "0",
+        purchase_rate: item.purchase_rate ?? "",
+        sale_rate: item.sale_rate ?? "",
+        mrp: item.mrp ?? "",
+        discount_percent: item.discount_percent ?? "0",
+        cgst_percent: item.cgst_percent ?? "0",
+        sgst_percent: item.sgst_percent ?? "0",
+        igst_percent: item.igst_percent ?? "0",
+      }));
 
       setItems(resolvedItems);
       setTotalItems(data.total_items ?? resolvedItems.length);
@@ -439,12 +421,7 @@ export default function PurchaseEntry({ purchaseId = null, onSaved }) {
         data.total_quantity ?? resolvedItems.reduce((s, i) => s + num(i.purchased_qty), 0)
       );
 
-      const unmatchedCount = resolvedItems.filter((i) => i._needsReview).length;
-      setScanSuccessMessage(
-        unmatchedCount > 0
-          ? `Invoice scanned successfully. ${unmatchedCount} item(s) need a medicine match — edit those rows before saving.`
-          : "Invoice scanned successfully. Please review the details before saving."
-      );
+      setScanSuccessMessage("Invoice scanned successfully. Please review the details before saving.");
     } catch (err) {
       console.error("scan invoice:", err);
       setError(err.response?.data?.detail || "Unable to scan invoice. Please try again.");
@@ -470,8 +447,8 @@ export default function PurchaseEntry({ purchaseId = null, onSaved }) {
   const handleAddItem = () => {
     setError("");
 
-    if (!itemForm.medicine_id) {
-      setError("Select a medicine from the suggestion list before adding.");
+    if (!itemForm.medicine_name.trim()) {
+      setError("Enter a medicine name before adding.");
       return;
     }
     if (!itemForm.batch_no.trim()) {
@@ -491,9 +468,7 @@ export default function PurchaseEntry({ purchaseId = null, onSaved }) {
       return;
     }
 
-    // medicine_id is guaranteed valid at this point, so any review flag
-    // carried over from a scanned item (via handleEditItem) is cleared.
-    const newItem = { ...itemForm, _needsReview: false };
+    const newItem = { ...itemForm };
 
     const updated =
       editingIndex !== null
@@ -570,7 +545,8 @@ export default function PurchaseEntry({ purchaseId = null, onSaved }) {
     total_items: num(totalItems),
     total_quantity: num(totalQuantity),
     items: items.map((item) => ({
-      medicine_id: item.medicine_id,
+      medicine_id: item.medicine_id || null,
+      medicine_name: item.medicine_name,
       manufacturer: item.manufacturer || null,
       unit_size: item.unit_size || null,
       schedule: item.schedule || null,
@@ -607,12 +583,8 @@ export default function PurchaseEntry({ purchaseId = null, onSaved }) {
       setError("Add at least one medicine line item before saving.");
       return false;
     }
-    if (items.some((it) => !it.medicine_id)) {
-      setError(
-        "Some scanned items couldn't be matched to a medicine. Click Edit on the highlighted rows and pick the correct medicine before saving."
-      );
-      return false;
-    }
+    // Medicine Master linkage is optional — the invoice is the source of
+    // truth, so an unlinked medicine_id must never block saving here.
     return true;
   };
 
@@ -1234,13 +1206,15 @@ export default function PurchaseEntry({ purchaseId = null, onSaved }) {
                   num(item.igst_percent);
 
                 return (
-                  <tr key={idx} className={item._needsReview ? "table-warning" : ""}>
+                  <tr key={idx}>
                     <td>
                       {item.medicine_name}
-                      {item._needsReview && (
-                        <span className="badge bg-yellow-lt text-yellow ms-1" title="Couldn't match a medicine — edit this row">
-                          <IconAlertTriangle size={12} className="me-1" />
-                          Match needed
+                      {!item.medicine_id && (
+                        <span
+                          className="badge bg-secondary-lt text-secondary ms-1"
+                          title="Not linked to Medicine Master — optional, does not block saving. Edit this row to link it if you'd like."
+                        >
+                          Unlinked
                         </span>
                       )}
                     </td>
@@ -1338,7 +1312,7 @@ export default function PurchaseEntry({ purchaseId = null, onSaved }) {
                 <IconX size={16} className="me-1" />
                 Clear
               </button>
-              {purchaseId && (
+              {purchaseId && purchaseStatus === "DRAFT" && (
                 <button
                   className="btn btn-outline-success"
                   onClick={handleConfirmPurchase}
